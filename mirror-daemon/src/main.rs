@@ -56,7 +56,7 @@ async fn main() -> Result<(), anyhow::Error> {
     match cli.command {
         Commands::Run => {
             let mut daemon = MirrorDaemon::new(cli.ledger.clone(), cli.pipelines.clone())?;
-            let (tx, rx) = tokio::sync::mpsc::channel::<EventPayload>(32);
+            let (tx, rx) = tokio::sync::mpsc::channel::<EventPayload>(512);
 
             // Load ingress config for watch directory and extensions
             let config_path = cli.pipelines.join("ingress.toml");
@@ -65,11 +65,12 @@ async fn main() -> Result<(), anyhow::Error> {
 
             // Set up event sources
             let sources: Vec<Box<dyn ingress::watcher::EventSource>> = {
-                let mut s: Vec<Box<dyn ingress::watcher::EventSource>> = vec![Box::new(ingress::watcher::FileWatcher::new(
-                    config.capture.watch_dir.clone(),
-                    config.capture.extensions.clone(),
-                    tx.clone(),
-                ))];
+                let mut s: Vec<Box<dyn ingress::watcher::EventSource>> =
+                    vec![Box::new(ingress::watcher::FileWatcher::new(
+                        config.capture.watch_dir.clone(),
+                        config.capture.extensions.clone(),
+                        tx.clone(),
+                    ))];
 
                 // Add syslog watcher for container/service log ingestion
                 // Detect init system: if journalctl exists, use systemd journal mode;
@@ -83,12 +84,12 @@ async fn main() -> Result<(), anyhow::Error> {
 
                 if has_journalctl {
                     tracing::info!("Using systemd journal mode for syslog watcher");
-                    s.push(Box::new(ingress::syslog_watcher::SyslogWatcher::new_journal(tx.clone())));
+                    s.push(Box::new(
+                        ingress::syslog_watcher::SyslogWatcher::new_journal(tx.clone()),
+                    ));
                 } else {
                     tracing::info!("Using file-watch mode for syslog watcher (dinit/metalog)");
-                    let syslog_files = vec![
-                        std::path::PathBuf::from("/var/log/dinit/metalog.log"),
-                    ];
+                    let syslog_files = vec![std::path::PathBuf::from("/var/log/dinit/metalog.log")];
                     s.push(Box::new(ingress::syslog_watcher::SyslogWatcher::new(
                         tx.clone(),
                         syslog_files,
@@ -247,7 +248,7 @@ async fn ingress_watch(config_path: &std::path::Path) -> Result<(), anyhow::Erro
     info!("Ready. Waiting for new recordings... Press Ctrl+C to exit.");
 
     // 1. Initialize Message Bus
-    let (tx, mut rx) = tokio::sync::mpsc::channel::<EventPayload>(32);
+    let (tx, mut rx) = tokio::sync::mpsc::channel::<EventPayload>(512);
 
     // 2. Initialize Sources
     let sources: Vec<Box<dyn ingress::watcher::EventSource>> = {

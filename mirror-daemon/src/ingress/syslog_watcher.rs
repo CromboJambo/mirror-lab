@@ -50,13 +50,17 @@ impl EventSource for SyslogWatcher {
                     c.take()
                 };
 
+                // No `tail -N`: truncating a burst window silently skips the lines
+                // before the cutoff, and the cursor then advances past them forever.
+                // Backpressure (blocking_send) paces large batches instead of capping
+                // them. short-iso-precise gives microsecond stamps for an exact cursor.
                 let cmd = if let Some(cur) = use_cursor {
                     format!(
-                        "journalctl --since '{}' -o short-iso 2>/dev/null | tail -100",
+                        "journalctl --since '{}' -o short-iso-precise 2>/dev/null",
                         cur
                     )
                 } else {
-                    "journalctl --since '5 minutes ago' -o short-iso 2>/dev/null | tail -100"
+                    "journalctl --since '5 minutes ago' -o short-iso-precise 2>/dev/null"
                         .to_string()
                 };
 
@@ -67,6 +71,7 @@ impl EventSource for SyslogWatcher {
 
                 if let Ok(out) = output {
                     let text = String::from_utf8_lossy(&out.stdout);
+                    let mut last_ts: Option<String> = None;
                     for line in text.lines() {
                         if line.is_empty() {
                             continue;
@@ -108,24 +113,42 @@ impl EventSource for SyslogWatcher {
                             // Ingestion is a bounded DB insert — interruptible by design.
                             can_interrupt: true,
                         };
-                        if sender.try_send(payload).is_err() {
-                            eprintln!("[WARNING] Failed to send journal event");
+                        // Backpressure instead of drop: blocking_send paces the batch
+                        // to the executor's drain rate (poll() awaits this task, so no
+                        // overlapping polls re-read via the None-cursor fallback).
+                        // Only errors when the receiver is gone — consumer death.
+                        if let Err(e) = sender.blocking_send(payload) {
+                            eprintln!("[WARNING] Failed to enqueue journal event (channel closed?): {}", e);
+                            break;
+                        }
+                        // Cursor tracks the last successfully enqueued line, not `now`:
+                        // a drained batch can take seconds, and lines logged during the
+                        // drain would otherwise be skipped forever. The precise stamp
+                        // makes the inclusive --since boundary re-fetch at most
+                        // same-microsecond lines (none in practice).
+                        if let Some(ts) = line.split_whitespace().next() {
+                            if ts.len() >= 19 && ts.starts_with("20") {
+                                last_ts = Some(ts.to_string());
+                            }
                         }
                     }
 
-                    // Update cursor to now for next poll. The trailing Z matters:
-                    // journalctl --since parses bare timestamps as LOCAL time, so a
-                    // naive `date -u` string would point the cursor hours into the
-                    // future (on non-UTC machines) and every later poll would return
-                    // empty — silently starving ingestion.
-                    let now = std::process::Command::new("date")
-                        .arg("-u")
-                        .arg("+%Y-%m-%dT%H:%M:%SZ")
-                        .output()
-                        .ok()
-                        .and_then(|o| String::from_utf8(o.stdout).ok())
-                        .unwrap_or_default();
-                    *cursor.lock().unwrap() = Some(now.trim().to_string());
+                    // Fallback cursor (nothing enqueued): now, in UTC Z form. The
+                    // trailing Z matters: journalctl --since parses bare timestamps as
+                    // LOCAL time, so a naive `date -u` string would point the cursor
+                    // hours into the future (on non-UTC machines) and every later poll
+                    // would return empty — silently starving ingestion.
+                    let cursor_val = match last_ts {
+                        Some(ts) => ts,
+                        None => std::process::Command::new("date")
+                            .arg("-u")
+                            .arg("+%Y-%m-%dT%H:%M:%SZ")
+                            .output()
+                            .ok()
+                            .and_then(|o| String::from_utf8(o.stdout).ok())
+                            .unwrap_or_default(),
+                    };
+                    *cursor.lock().unwrap() = Some(cursor_val.trim().to_string());
                 }
             } else {
                 // File watching mode (original behavior)
@@ -175,8 +198,9 @@ impl EventSource for SyslogWatcher {
                                     can_interrupt: true,
                                 };
 
-                                if sender.try_send(payload).is_err() {
-                                    eprintln!("[WARNING] Failed to send syslog event");
+                                if let Err(e) = sender.blocking_send(payload) {
+                                    eprintln!("[WARNING] Failed to enqueue syslog event (channel closed?): {}", e);
+                                    break;
                                 }
                             }
                             Err(_) => break,
