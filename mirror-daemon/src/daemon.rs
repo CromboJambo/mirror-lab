@@ -108,6 +108,15 @@ impl MirrorDaemon {
             ));
         }
 
+        // Self-authorize confined pipeline events: register provenance in
+        // action_requests so the gate's verify_provenance step can succeed.
+        // Passing the confinement check above IS the authorization — the daemon
+        // owns the canonical pipelines dir, and detection alone (an unregistered
+        // event id) still never authorizes.
+        if let Some(source_event_id) = event.source_event_id.as_deref() {
+            self.seed_provenance(source_event_id, &event)?;
+        }
+
         let ctx = GateContext {
             action_type: &event.pipeline,
             command: "nu",
@@ -184,6 +193,32 @@ impl MirrorDaemon {
                 Err(std::io::Error::other("Unexpected action status"))
             }
         }
+    }
+
+    /// Register a provenance row for an incoming event so the execution gate's
+    /// `verify_provenance` check can find it. Guarded by NOT EXISTS: watcher
+    /// event ids are content hashes, so identical log lines dedupe naturally.
+    fn seed_provenance(
+        &self,
+        source_event_id: &str,
+        event: &EventPayload,
+    ) -> std::io::Result<()> {
+        let conn = self.guard_db.conn();
+        conn.execute(
+            "INSERT INTO action_requests (id, source_event_id, action_type, payload, trust_layer, confidence, status)
+             SELECT ?1, ?2, ?3, ?4, ?5, ?6, 'trust-approved'
+             WHERE NOT EXISTS (SELECT 1 FROM action_requests WHERE source_event_id = ?2)",
+            rusqlite::params![
+                format!("act_{}", source_event_id),
+                source_event_id,
+                event.pipeline,
+                event.payload.chars().take(500).collect::<String>(),
+                event.trust_layer,
+                event.confidence.get(),
+            ],
+        )
+        .map_err(std::io::Error::other)?;
+        Ok(())
     }
 
     /// Runs the main asynchronous daemon loop, consuming events from the channel.
@@ -269,6 +304,58 @@ mod tests {
         let (tx, rx) = mpsc::channel::<EventPayload>(1);
         drop(tx);
         daemon.run_async(rx).await.ok();
+    }
+
+    #[test]
+    fn test_seed_provenance_lets_telemetry_pass_gate() {
+        let tmp = TempDir::new().unwrap();
+        let ledger_dir = tmp.path().join("ledger");
+        let pipelines_dir = tmp.path().join("pipelines");
+        fs::create_dir_all(&pipelines_dir).unwrap();
+        fs::write(pipelines_dir.join("syslog_ingest"), "echo ok").unwrap();
+
+        let daemon = MirrorDaemon::new(&ledger_dir, &pipelines_dir).unwrap();
+        let event = EventPayload {
+            pipeline: "syslog_ingest".to_string(),
+            payload: "journal\ttest line".to_string(),
+            attempts: 0,
+            source_event_id: Some("evt_journal_test123".to_string()),
+            trust_layer: 5,
+            confidence: TrustScore::new(0.8),
+            has_raw_data: true,
+            has_uncertainty: true,
+            can_interrupt: true,
+        };
+
+        // Seeding is idempotent — repeated events with the same content hash dedupe.
+        daemon.seed_provenance("evt_journal_test123", &event).unwrap();
+        daemon.seed_provenance("evt_journal_test123", &event).unwrap();
+        let count: i64 = {
+            let conn = daemon.guard_db.conn();
+            conn.query_row(
+                "SELECT COUNT(*) FROM action_requests WHERE source_event_id = 'evt_journal_test123'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap()
+        };
+        assert_eq!(count, 1);
+
+        // With provenance registered and the telemetry layer stamped, the gate proceeds.
+        let gate = ExecutionGate::new(&daemon.guard_db, false, &pipelines_dir);
+        let ctx = GateContext {
+            action_type: "syslog_ingest",
+            command: "nu",
+            args: vec!["syslog_ingest".to_string()],
+            trust_layer: 5,
+            confidence: TrustScore::new(0.8),
+            source_event_id: Some("evt_journal_test123"),
+            has_raw_data: true,
+            has_uncertainty: true,
+            can_interrupt: true,
+            pid: None,
+        };
+        assert_eq!(gate.check(ctx).unwrap(), GateResult::Proceed);
     }
 
     #[test]

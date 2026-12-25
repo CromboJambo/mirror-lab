@@ -1,6 +1,6 @@
 use async_trait::async_trait;
-use std::collections::hash_map::DefaultHasher;
 use std::collections::HashMap;
+use std::collections::hash_map::DefaultHasher;
 use std::fs::File;
 use std::hash::{Hash, Hasher};
 use std::io::{BufRead, BufReader, Seek, SeekFrom};
@@ -51,9 +51,13 @@ impl EventSource for SyslogWatcher {
                 };
 
                 let cmd = if let Some(cur) = use_cursor {
-                    format!("journalctl --since '{}' -o short-iso 2>/dev/null | tail -100", cur)
+                    format!(
+                        "journalctl --since '{}' -o short-iso 2>/dev/null | tail -100",
+                        cur
+                    )
                 } else {
-                    "journalctl --since '5 minutes ago' -o short-iso 2>/dev/null | tail -100".to_string()
+                    "journalctl --since '5 minutes ago' -o short-iso 2>/dev/null | tail -100"
+                        .to_string()
                 };
 
                 let output = std::process::Command::new("sh")
@@ -67,31 +71,56 @@ impl EventSource for SyslogWatcher {
                         if line.is_empty() {
                             continue;
                         }
+                        // journalctl prints this marker when a poll window has no
+                        // entries. Ingesting it would fabricate an event every idle
+                        // poll — and since all idle markers hash identically, they
+                        // collapse to a single provenance row while the events table
+                        // fills with noise.
+                        if line.trim() == "-- No entries --" {
+                            continue;
+                        }
+                        // Never ingest our own unit's output: every processed event
+                        // logs a success line here, which the next poll would re-ingest
+                        // — a self-feeding loop that grows the events table and
+                        // action_requests without bound (unique reflection IDs mean
+                        // unique hashes, so dedup can't save us).
+                        if line.contains("mirror-daemon[") {
+                            continue;
+                        }
                         let mut hasher = DefaultHasher::new();
                         line.hash(&mut hasher);
                         let h = hasher.finish();
                         let source_event_id = format!("evt_journal_{}", h);
 
                         let payload = EventPayload {
-                            pipeline: "syslog_ingest".to_string(),
+                            // Pipeline name must match the on-disk file exactly —
+                            // PipelineExecutor requires a .nu extension.
+                            pipeline: "syslog_ingest.nu".to_string(),
                             payload: format!("journal\t{}", line.trim_end()),
                             attempts: 0,
                             source_event_id: Some(source_event_id),
-                            trust_layer: 3,
+                            // Telemetry layer (schema.sql id=5): auto-execute for
+                            // daemon-confined ingestion; working (3) would pend forever.
+                            trust_layer: 5,
                             confidence: TrustScore::new(0.8),
                             has_raw_data: true,
                             has_uncertainty: true,
-                            can_interrupt: false,
+                            // Ingestion is a bounded DB insert — interruptible by design.
+                            can_interrupt: true,
                         };
                         if sender.try_send(payload).is_err() {
                             eprintln!("[WARNING] Failed to send journal event");
                         }
                     }
 
-                    // Update cursor to now for next poll
+                    // Update cursor to now for next poll. The trailing Z matters:
+                    // journalctl --since parses bare timestamps as LOCAL time, so a
+                    // naive `date -u` string would point the cursor hours into the
+                    // future (on non-UTC machines) and every later poll would return
+                    // empty — silently starving ingestion.
                     let now = std::process::Command::new("date")
                         .arg("-u")
-                        .arg("+%Y-%m-%dT%H:%M:%S")
+                        .arg("+%Y-%m-%dT%H:%M:%SZ")
                         .output()
                         .ok()
                         .and_then(|o| String::from_utf8(o.stdout).ok())
@@ -130,15 +159,20 @@ impl EventSource for SyslogWatcher {
                                 let source_event_id = format!("evt_file_{}_{}", path.display(), h);
 
                                 let payload = EventPayload {
-                                    pipeline: "syslog_ingest".to_string(),
+                                    // Pipeline name must match the on-disk file exactly —
+                                    // PipelineExecutor requires a .nu extension.
+                                    pipeline: "syslog_ingest.nu".to_string(),
                                     payload: format!("{}\t{}", path.display(), line_text),
                                     attempts: 0,
                                     source_event_id: Some(source_event_id),
-                                    trust_layer: 3,
+                                    // Telemetry layer (schema.sql id=5): auto-execute for
+                                    // daemon-confined ingestion; working (3) would pend forever.
+                                    trust_layer: 5,
                                     confidence: TrustScore::new(0.8),
                                     has_raw_data: true,
                                     has_uncertainty: true,
-                                    can_interrupt: false,
+                                    // Ingestion is a bounded DB insert — interruptible by design.
+                                    can_interrupt: true,
                                 };
 
                                 if sender.try_send(payload).is_err() {

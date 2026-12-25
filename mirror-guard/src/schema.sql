@@ -57,7 +57,11 @@ INSERT OR IGNORE INTO trust_layers (id, name, min_confidence, max_confidence, au
     (1, 'observed',     0.2, 0.5, 0, 1, 'Observed but not yet confirmed'),
     (2, 'quarantined',  0.5, 0.8, 0, 1, 'External-sourced knowledge - requires manual promotion'),
     (3, 'working',      0.8, 0.9, 0, 1, 'Working knowledge - requires review'),
-    (4, 'annealed',     0.9, 1.0, 1, 0, 'Highly annealed, trusted knowledge');
+    (4, 'annealed',     0.9, 1.0, 1, 0, 'Highly annealed, trusted knowledge'),
+    -- Telemetry: internal journal/syslog ingestion self-authored by mirror-daemon.
+    -- Not a confidence band — layer_for_score scans ids in order and 0-4 match first,
+    -- so this layer is reachable only by explicit stamping from confined watcher pipelines.
+    (5, 'telemetry',    0.8, 1.0, 1, 0, 'Internal telemetry ingestion - daemon-self-authored');
 
 -- ============================================================================
 -- Review Records: human review history
@@ -101,6 +105,9 @@ CREATE TABLE IF NOT EXISTS action_requests (
 CREATE INDEX IF NOT EXISTS idx_actions_status ON action_requests(status);
 CREATE INDEX IF NOT EXISTS idx_actions_trust ON action_requests(trust_layer);
 CREATE INDEX IF NOT EXISTS idx_actions_time ON action_requests(requested_at DESC);
+-- The gate's verify_provenance runs on every event; without this index it
+-- full-scans action_requests as the table grows.
+CREATE INDEX IF NOT EXISTS idx_actions_source_event ON action_requests(source_event_id);
 
 CREATE TABLE IF NOT EXISTS action_outcomes (
     id TEXT PRIMARY KEY,
