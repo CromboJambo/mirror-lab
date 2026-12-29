@@ -18,11 +18,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (spec: `specs/mirror-logger-log-redaction.md`)
 
 ### Changed
-- Updated README with comprehensive documentation of architecture and components
 - Added LICENSE file (MIT)
 - Standardized project structure for public presentation
 - Track `Cargo.lock` in version control (the CI reproducible-build job requires a
   committed lockfile; untracked locks cause resolution drift across clones)
+- Rewrote README from a contact/discussion stub into the project front page; replaced the
+  stale July Turso-era `ROADME.md` (filename typo) with an evidence-based `ROADMAP.md`;
+  archived five July phase-progress reports to `historical/`
+- Crabjar-scoped specs moved to the crabjar repo (`3414c0a9`); terrarium experiment crates
+  adopted crabjar-side as `terrarium/` (crabjar `41c562b`)
 
 ### Security
 - Bumped workspace `rusqlite` pin 0.37 → 0.42; `libsqlite3-sys` resolves to 0.40.0,
@@ -32,6 +36,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `mirror-voice` (TTS interface + piper-tts subcrate) moved out of the workspace to
   `~/projects/experiments/mirror-voice` — nice-to-have, not log-audit scope. Also removes
   the X11 link deps (tray-icon → libxdo) that CI build/test jobs could not satisfy.
+
+### Fixed
+- CI reproducible-build freshness gate: `cargo update --locked` re-resolves to the latest
+  compatible versions and fails on any upstream release — replaced with a
+  `cargo metadata --locked` consistency check (`ea07d330`)
 
 ## [0.1.0] - 2026-10-18
 
