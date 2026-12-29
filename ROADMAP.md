@@ -11,9 +11,11 @@ known-broken. The previous roadmap (July 2026, Turso migration plan) is archived
    version tag (none exist locally or on the remote) and publish status is unconfirmed.
    crabjar-conductor consumes mirror-log via git dependency; it only picks up fixes once
    tags exist. Tag `v0.1.10`, push the tag, then `cargo publish`.
-2. **First green CI run** — all five jobs have local evidence (verified 2026-12-29);
-   the pushed tree's run was in progress at time of writing. Confirm, then stop
-   treating CI as chronically red.
+2. **First green CI run** — the 2026-12-29 push came back 4/5 green (test, fmt, build,
+   reproducible-build ✓); clippy failed solely on toolchain drift (CI `@stable` = 1.101,
+   local = 1.97). Both offending lints are fixed and verified under a locally installed
+   1.101 parity toolchain; the next push should be 5/5. Then stop treating CI as
+   chronically red.
 3. **Dependabot** — open cargo-group PR (rustls 0.23.42 → 0.23.49); review and merge
    through the normal gate.
 
@@ -33,6 +35,15 @@ known-broken. The previous roadmap (July 2026, Turso migration plan) is archived
 - **specs/workspace-refactor-public-presentation.md** has been Draft since 2026-10-18
   with unchecked boxes across a 23-repo scope. Confirm it is still alive or archive it;
   stalled meta-specs rot silently.
+- **Toolchain drift between local and CI**: local stable is 1.97.1 (July 2026); CI runs
+  `@stable` (1.101 as of 2026-12-29). Newer clippy lints the tree differently — this broke
+  the clippy job on the first post-fix push (`chunks_exact_to_as_chunks`, fixed at both
+  sites in `4dce4de3`). A parity toolchain is installed locally (`cargo +1.101 ...`) for
+  pre-push checks; longer-term: `rustup update stable` or a pinned `rust-toolchain.toml`.
+- **Unused-dependency warnings** (new cargo 1.101 lint, warning-level, not CI-blocking):
+  the root workspace declares crossterm, ignore, mirror-log, ratatui, and rustls-webpki
+  that no member consumes; mirror-daemon (notify), mirror-guard (anyhow, async-trait,
+  clap), and mirror-finance (serde_json, thiserror) carry unused deps. Cleanup candidates.
 
 ## Parked (direction unconfirmed)
 
