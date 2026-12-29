@@ -11,12 +11,15 @@ pub struct MirrorLogMcpServer {
 
 impl MirrorLogMcpServer {
     fn new() -> Self {
-        let db_path = env::var("MIRROR_LOG_DB_PATH")
-            .unwrap_or_else(|_| {
-                dirs::home_dir()
-                    .map(|h| h.join(".hermes/mirror-log.db").to_string_lossy().to_string())
-                    .unwrap_or("/tmp/mirror-log.db".to_string())
-            });
+        let db_path = env::var("MIRROR_LOG_DB_PATH").unwrap_or_else(|_| {
+            dirs::home_dir()
+                .map(|h| {
+                    h.join(".hermes/mirror-log.db")
+                        .to_string_lossy()
+                        .to_string()
+                })
+                .unwrap_or("/tmp/mirror-log.db".to_string())
+        });
 
         Self {
             db_path: PathBuf::from(db_path),
@@ -51,7 +54,9 @@ pub struct ListObservationsRequest {
     pub limit: i32,
 }
 
-fn default_limit() -> i32 { 50 }
+fn default_limit() -> i32 {
+    50
+}
 
 #[derive(Debug, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct UpdateObservationRequest {
@@ -129,8 +134,8 @@ impl MirrorLogMcpServer {
     fn get_observation(&self, params: Parameters<GetObservationRequest>) -> String {
         let req = &params.0;
         match self.get_connection() {
-            Ok(conn) => {
-                conn.query_row(
+            Ok(conn) => conn
+                .query_row(
                     "SELECT id, timestamp, source, content, meta FROM events WHERE id = ?1",
                     params![req.id],
                     |row| {
@@ -144,8 +149,7 @@ impl MirrorLogMcpServer {
                     },
                 )
                 .map(|v| v.to_string())
-                .unwrap_or_else(|e| format!("Error: {}", e))
-            }
+                .unwrap_or_else(|e| format!("Error: {}", e)),
             Err(e) => format!("Database error: {}", e),
         }
     }
@@ -250,17 +254,19 @@ impl MirrorLogMcpServer {
     fn delete_observation(&self, params: Parameters<DeleteObservationRequest>) -> String {
         let req = &params.0;
         match self.get_connection() {
-            Ok(conn) => {
-                conn.execute("DELETE FROM events WHERE id = ?1", params![req.id])
-                    .map(|rows| format!("Deleted {} row(s)", rows))
-                    .unwrap_or_else(|e| format!("Error: {}", e))
-            }
+            Ok(conn) => conn
+                .execute("DELETE FROM events WHERE id = ?1", params![req.id])
+                .map(|rows| format!("Deleted {} row(s)", rows))
+                .unwrap_or_else(|e| format!("Error: {}", e)),
             Err(e) => format!("Database error: {}", e),
         }
     }
 
     #[tool(description = "Compute attention score for observation")]
-    fn calculate_attention_score(&self, params: Parameters<CalculateAttentionScoreRequest>) -> String {
+    fn calculate_attention_score(
+        &self,
+        params: Parameters<CalculateAttentionScoreRequest>,
+    ) -> String {
         let req = &params.0;
         match self.get_connection() {
             Ok(conn) => {
@@ -310,11 +316,9 @@ impl MirrorLogMcpServer {
     fn track_access(&self, params: Parameters<TrackAccessRequest>) -> String {
         let req = &params.0;
         match self.get_connection() {
-            Ok(conn) => {
-                mirror_log::decay::track_access(&conn, &req.id)
-                    .map(|_| format!("Tracked access for {}", req.id))
-                    .unwrap_or_else(|e| format!("Error: {}", e))
-            }
+            Ok(conn) => mirror_log::decay::track_access(&conn, &req.id)
+                .map(|_| format!("Tracked access for {}", req.id))
+                .unwrap_or_else(|e| format!("Error: {}", e)),
             Err(e) => format!("Database error: {}", e),
         }
     }
@@ -343,11 +347,9 @@ impl MirrorLogMcpServer {
     fn pin_observation(&self, params: Parameters<PinObservationRequest>) -> String {
         let req = &params.0;
         match self.get_connection() {
-            Ok(conn) => {
-                mirror_log::decay::pin_event(&conn, &req.id)
-                    .map(|_| format!("Pinned observation {}", req.id))
-                    .unwrap_or_else(|e| format!("Error: {}", e))
-            }
+            Ok(conn) => mirror_log::decay::pin_event(&conn, &req.id)
+                .map(|_| format!("Pinned observation {}", req.id))
+                .unwrap_or_else(|e| format!("Error: {}", e)),
             Err(e) => format!("Database error: {}", e),
         }
     }
@@ -356,11 +358,9 @@ impl MirrorLogMcpServer {
     fn unpin_observation(&self, params: Parameters<UnpinObservationRequest>) -> String {
         let req = &params.0;
         match self.get_connection() {
-            Ok(conn) => {
-                mirror_log::decay::unpin_event(&conn, &req.id)
-                    .map(|_| format!("Unpinned observation {}", req.id))
-                    .unwrap_or_else(|e| format!("Error: {}", e))
-            }
+            Ok(conn) => mirror_log::decay::unpin_event(&conn, &req.id)
+                .map(|_| format!("Unpinned observation {}", req.id))
+                .unwrap_or_else(|e| format!("Error: {}", e)),
             Err(e) => format!("Database error: {}", e),
         }
     }
@@ -383,17 +383,15 @@ impl MirrorLogMcpServer {
     fn sync_fleet_state(&self, params: Parameters<SyncFleetStateRequest>) -> String {
         let req = &params.0;
         match self.get_connection() {
-            Ok(conn) => {
-                match mirror_log::append(&conn, "fleet_sync", &req.node_id, None) {
-                    Ok(id) => serde_json::to_string_pretty(&serde_json::json!({
-                        "id": id,
-                        "node_id": req.node_id,
-                        "status": "synced"
-                    }))
-                    .unwrap_or_default(),
-                    Err(e) => format!("Error: {}", e),
-                }
-            }
+            Ok(conn) => match mirror_log::append(&conn, "fleet_sync", &req.node_id, None) {
+                Ok(id) => serde_json::to_string_pretty(&serde_json::json!({
+                    "id": id,
+                    "node_id": req.node_id,
+                    "status": "synced"
+                }))
+                .unwrap_or_default(),
+                Err(e) => format!("Error: {}", e),
+            },
             Err(e) => format!("Database error: {}", e),
         }
     }

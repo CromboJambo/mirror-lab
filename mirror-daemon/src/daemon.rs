@@ -198,11 +198,7 @@ impl MirrorDaemon {
     /// Register a provenance row for an incoming event so the execution gate's
     /// `verify_provenance` check can find it. Guarded by NOT EXISTS: watcher
     /// event ids are content hashes, so identical log lines dedupe naturally.
-    fn seed_provenance(
-        &self,
-        source_event_id: &str,
-        event: &EventPayload,
-    ) -> std::io::Result<()> {
+    fn seed_provenance(&self, source_event_id: &str, event: &EventPayload) -> std::io::Result<()> {
         let conn = self.guard_db.conn();
         conn.execute(
             "INSERT INTO action_requests (id, source_event_id, action_type, payload, trust_layer, confidence, status)
@@ -328,8 +324,12 @@ mod tests {
         };
 
         // Seeding is idempotent — repeated events with the same content hash dedupe.
-        daemon.seed_provenance("evt_journal_test123", &event).unwrap();
-        daemon.seed_provenance("evt_journal_test123", &event).unwrap();
+        daemon
+            .seed_provenance("evt_journal_test123", &event)
+            .unwrap();
+        daemon
+            .seed_provenance("evt_journal_test123", &event)
+            .unwrap();
         let count: i64 = {
             let conn = daemon.guard_db.conn();
             conn.query_row(
