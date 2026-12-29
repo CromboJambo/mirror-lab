@@ -244,7 +244,7 @@ mod tests {
             }
         }
 
-        assert!(flattened.get("^").is_none());
+        assert!(!flattened.contains_key("^"));
         assert_eq!(flattened.get("$"), Some(&2));
     }
 }

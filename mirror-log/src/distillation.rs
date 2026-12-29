@@ -305,7 +305,7 @@ mod tests {
 
         let result = distill(&conn, &distillation_config).unwrap();
 
-        assert!(result.checkpoint_id.len() > 0);
+        assert!(!result.checkpoint_id.is_empty());
         assert_eq!(result.events_pruned, 1);
         assert_eq!(result.shadowed_events, 0);
     }
@@ -365,7 +365,7 @@ mod tests {
         .unwrap();
 
         let checkpoint_id = checkpoint(&conn).unwrap();
-        assert!(checkpoint_id.len() > 0);
+        assert!(!checkpoint_id.is_empty());
 
         let count: i64 = conn
             .query_row("SELECT COUNT(*) FROM checkpoints", [], |row| row.get(0))

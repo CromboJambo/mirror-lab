@@ -126,11 +126,10 @@ impl EventSource for SyslogWatcher {
                         // drain would otherwise be skipped forever. The precise stamp
                         // makes the inclusive --since boundary re-fetch at most
                         // same-microsecond lines (none in practice).
-                        if let Some(ts) = line.split_whitespace().next() {
-                            if ts.len() >= 19 && ts.starts_with("20") {
+                        if let Some(ts) = line.split_whitespace().next()
+                            && ts.len() >= 19 && ts.starts_with("20") {
                                 last_ts = Some(ts.to_string());
                             }
-                        }
                     }
 
                     // Fallback cursor (nothing enqueued): now, in UTC Z form. The

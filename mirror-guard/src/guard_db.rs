@@ -268,6 +268,6 @@ mod tests {
 
         let config = db.load_anneal_config().unwrap();
         assert_eq!(config.decay_rate, 0.02);
-        assert_eq!(config.auto_anneal_enabled, true);
+        assert!(config.auto_anneal_enabled);
     }
 }
