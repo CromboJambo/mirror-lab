@@ -65,8 +65,10 @@ jobs:
     - name: Reproducible build check
       run: |
         echo "=== Reproducible Build Check ==="
-        echo "Step 1: Verifying Cargo.lock is up-to-date (pinned deps)..."
-        cargo update --locked || { echo "ERROR: Cargo.lock out of date. Run 'cargo update' and commit the result."; exit 1; }
+        echo "Step 1: Verifying Cargo.lock matches manifests (pinned deps)..."
+        # NOTE: `cargo update --locked` re-resolves to latest-compatible versions and fails on
+        # any upstream release — it races crates.io. metadata --locked checks consistency only.
+        cargo metadata --locked --format-version 1 > /dev/null || { echo "ERROR: Cargo.lock out of sync with manifests. Run 'cargo check' locally and commit the updated lock."; exit 1; }
         echo "Step 2: Building with deterministic settings..."
         CARGO_INCREMENTAL=0 \
          RUSTFLAGS="-C target-cpu=native" \
