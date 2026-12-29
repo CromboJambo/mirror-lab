@@ -11,7 +11,7 @@ members = [
     "mirror-zsession",
     "mirror-kernel/mirror-voice",
     "mirror-storage",
-    "mirror-log-mcp",
+    "mirror-log-mcp", "mirror-finance",
 ]
 resolver = "2"
 
@@ -79,6 +79,9 @@ futures = "0.3"
 
 # Path utilities
 path-absolutize = "3.1"
+
+# IMAP email client
+imap = { version = "2.0", features = ["tls"] }
 
 # Workspace member dependencies
 mirror-kernel = { path = "mirror-kernel" }
