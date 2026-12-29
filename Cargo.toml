@@ -9,7 +9,6 @@ members = [
     "mirror-log",
     "mirror-guard",
     "mirror-zsession",
-    "mirror-kernel/mirror-voice",
     "mirror-storage",
     "mirror-log-mcp", "mirror-finance",
 ]
@@ -87,5 +86,3 @@ imap = { version = "2.0", features = ["tls"] }
 mirror-kernel = { path = "mirror-kernel" }
 mirror-guard = { path = "mirror-guard" }
 mirror-log = { path = "mirror-log" }
-mirror-voice = { path = "mirror-kernel/mirror-voice" }
-piper-tts = { path = "mirror-kernel/mirror-voice/piper-tts" }

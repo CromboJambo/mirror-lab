@@ -28,6 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Bumped workspace `rusqlite` pin 0.37 → 0.42; `libsqlite3-sys` resolves to 0.40.0,
   fixing RUSTSEC-2026-0459 (SQLite CVE-2026-119375) — this unblocked pesti's `cargo audit`
 
+### Removed
+- `mirror-voice` (TTS interface + piper-tts subcrate) moved out of the workspace to
+  `~/projects/experiments/mirror-voice` — nice-to-have, not log-audit scope. Also removes
+  the X11 link deps (tray-icon → libxdo) that CI build/test jobs could not satisfy.
+
 ## [0.1.0] - 2026-10-18
 
 ### Added
