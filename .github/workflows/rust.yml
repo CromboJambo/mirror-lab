@@ -74,3 +74,13 @@ jobs:
          RUSTFLAGS="-C target-cpu=native" \
          cargo build --workspace --release
         echo "=== Reproducible build verified ==="
+
+  audit:
+    name: Security audit
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - name: Install cargo-audit
+      run: cargo install cargo-audit --locked
+    - name: Run cargo audit (accepted risks in .cargo/audit.toml)
+      run: cargo audit
