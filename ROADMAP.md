@@ -11,11 +11,10 @@ known-broken. The previous roadmap (July 2026, Turso migration plan) is archived
    version tag (none exist locally or on the remote) and publish status is unconfirmed.
    crabjar-conductor consumes mirror-log via git dependency; it only picks up fixes once
    tags exist. Tag `v0.1.10`, push the tag, then `cargo publish`.
-2. **First green CI run** — the 2026-12-29 push came back 4/5 green (test, fmt, build,
-   reproducible-build ✓); clippy failed solely on toolchain drift (CI `@stable` = 1.101,
-   local = 1.97). Both offending lints are fixed and verified under a locally installed
-   1.101 parity toolchain; the next push should be 5/5. Then stop treating CI as
-   chronically red.
+2. **CI discipline** — confirmed green: run `52578563767`→`52583581429` arc ended with
+   all five jobs ✓ on `049b477c` (2026-12-29). Keep the parity toolchain installed
+   (`cargo +1.101 clippy ...`) or pin a `rust-toolchain.toml`, or the next stable bump
+   re-opens drift red.
 3. **Dependabot** — open cargo-group PR (rustls 0.23.42 → 0.23.49); review and merge
    through the normal gate.
 
