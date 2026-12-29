@@ -31,6 +31,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 - Bumped workspace `rusqlite` pin 0.37 → 0.42; `libsqlite3-sys` resolves to 0.40.0,
   fixing RUSTSEC-2026-0459 (SQLite CVE-2026-119375) — this unblocked pesti's `cargo audit`
+- Dependency bump sweep against `cargo audit` + GitHub Dependabot alerts: rustls
+  0.23.42 → 0.23.49 (GHSA-w44r-93j7-qv28, GHSA-c8m5-c952-6cm4, GHSA-h2v8-394m-p7vv,
+  GHSA-2mjx-qc3c-rqvc), rustls-webpki → 0.103.17 (RUSTSEC-2026-0382), rmcp 3.5.1 →
+  3.17.1 (RUSTSEC-2026-0457/0461/0462), h2 → 0.4.21 (RUSTSEC-2026-0258), url → 2.5.9
+  (RUSTSEC-2026-0592), serde_json → 1.0.157 (RUSTSEC-2026-0649/0650/0659),
+  ws_stream_tungstenite → 0.15.1 (RUSTSEC-2026-0694). `cargo audit`: 15 vulnerabilities
+  → 1. Remaining ruzstd 0.8.3 is dev-deps-only with the fix unreachable (ignored with
+  justification in `.cargo/audit.toml`); lexical-core 0.7.6 sits at unsound-warning level
+  via two nom 5 chains (imap, tokenizers) with no stable fix path — tracked, not ignored.
+- Removed the inert `rustls-webpki = "0.103.13"` workspace pin: an unused workspace
+  dependency never affects resolution, so it was security theater (flagged by cargo 1.101)
 
 ### Removed
 - `mirror-voice` (TTS interface + piper-tts subcrate) moved out of the workspace to

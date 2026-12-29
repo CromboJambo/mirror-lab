@@ -1,0 +1,12 @@
+# cargo audit configuration — accepted risks with written justifications.
+# Every ignore must say why it is safe and what would make us revisit it.
+
+[advisories]
+ignore = [
+    # ruzstd decompression bomb (RUSTSEC-2026-0344) — dev-dependencies only:
+    # reached via mirror-wit -> wasm-tools -> addr2line -> object ^0.37 ->
+    # ruzstd ^0.8. The fix landed in ruzstd 0.9, unreachable without a major
+    # bump of the wasm-tools toolchain. No shipped binary includes it.
+    # Revisit when wasm-tools/object adopt ruzstd 0.9.
+    "RUSTSEC-2026-0344",
+]
