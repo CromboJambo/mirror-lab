@@ -55,3 +55,8 @@ clap_mangen = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }
+
+# Declared explicitly: this crate does not inherit lint settings from its
+# workspace (silences cargo::missing_lints_inheritance when built as a
+# path-dependency of other workspaces, e.g. pesti).
+[lints]
