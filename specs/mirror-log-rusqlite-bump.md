@@ -101,7 +101,9 @@ is satisfied by 0.1.10; path deps read the local checkout regardless).
       (chronically red since Oct 2026; workflow lacks X11 system deps mirror-voice needs) — tracked separately.
 - [x] mirror-log version bumped to 0.1.10 locally; `cargo publish` deferred pending push decision
       (crabjar's git dep needs a GitHub push + tag to pick this up).
-- [ ] pesti-side bump verified; `cargo audit` reports **0 vulnerabilities**
+- [x] pesti-side bump verified; `cargo audit` reports **0 vulnerabilities** (2026-12-29:
+      libsqlite3-sys 0.40.0, runner-lib 287/2, DB consumers green; 3 pre-existing
+      unmaintained warnings remain — chrono et al., warning-category, not vulnerabilities)
 
 ## Landing notes (2026-12-29)
 
