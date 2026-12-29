@@ -238,8 +238,11 @@ fn perform_semantic_search(conn: &Connection, cli: &Cli, ollama_url: &str) -> Re
         let blob: Vec<u8> = row.get(1)?;
         // Convert bytes back to f32 vector (Little Endian)
         let vec = blob
-            .chunks_exact(4)
-            .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .copied()
+            .map(f32::from_le_bytes)
             .collect::<Vec<f32>>();
         Ok((event_id, vec))
     })?;
