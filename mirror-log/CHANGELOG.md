@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.10] - 2026-12-29
+
+### Changed
+- Bumped `rusqlite` from 0.37 to 0.42 (workspace pin); `libsqlite3-sys` now resolves to
+  0.40.0, fixing RUSTSEC-2026-0459 (SQLite CVE-2026-119375)
+
+### Fixed
+- i64 boundary casts at SQLite interfaces for rusqlite 0.42's stricter integer trait
+  bounds (`u64`/`usize` no longer implement `ToSql`/`FromSql`); no schema or public API changes
+
 ## [0.1.9] - 2026-04-04
 
 ### Added

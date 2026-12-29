@@ -2836,7 +2836,7 @@ dependencies = [
 
 [[package]]
 name = "mirror-log"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "arboard",
  "async-honesty",

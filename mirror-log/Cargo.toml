@@ -1,6 +1,6 @@
 [package]
 name = "mirror-log"
-version = "0.1.9"
+version = "0.1.10"
 edition = "2024"
 license = "AGPL-3.0-or-later"
 description = "Append-only event log for personal knowledge management with semantic chunking using SQLite."
