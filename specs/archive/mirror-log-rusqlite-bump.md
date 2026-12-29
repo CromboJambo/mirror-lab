@@ -1,5 +1,8 @@
 # Spec: bump rusqlite 0.37 → 0.42 (unblock libsqlite3-sys security fix)
 
+**Status:** Implemented (2026-12-29) — landed mirror-lab `148ba3ad`, pesti `112fc5b`;
+RUSTSEC-2026-0459 cleared on both sides' `cargo audit`.
+
 *Written 2026-12-29 from a pesti-side `cargo audit`. Self-contained: everything a
 fresh session needs is below. The pesti half of this work waits on the mirror-log
 half — see "Pest-side follow-up".*
