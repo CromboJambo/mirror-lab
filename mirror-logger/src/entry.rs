@@ -48,6 +48,9 @@ impl MirrorEntry {
     }
 
     /// Set redaction hint for a field. Field names: "input", "reason".
+    // Lib API used by integration tests; the bin target recompiles this
+    // module tree and never calls it (mirror-logger dual-target quirk).
+    #[allow(dead_code)]
     pub fn with_redaction(mut self, field: &str, hint: RedactionHint) -> Self {
         self.redaction_hints.insert(field.to_string(), hint);
         self
@@ -62,10 +65,10 @@ impl MirrorEntry {
             redacted.input = hint.apply(&self.input);
         }
 
-        if let Some(hint) = self.redaction_hints.get("reason") {
-            if let Some(reason) = &self.reason {
-                redacted.reason = Some(hint.apply(reason));
-            }
+        if let Some(hint) = self.redaction_hints.get("reason")
+            && let Some(reason) = &self.reason
+        {
+            redacted.reason = Some(hint.apply(reason));
         }
 
         // Clear hints on redacted copy — they've been applied
