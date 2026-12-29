@@ -49,6 +49,7 @@ impl SqliteStore {
         let conn = self.conn.lock().unwrap();
         let tags_json = serde_json::to_string(&redacted.tags).unwrap_or_else(|_| "[]".to_string());
 
+        // rusqlite ≥ 0.42: SQLite integers are i64; u64 fields cast at the boundary.
         conn.execute(
             "INSERT INTO mirror_entries (input, state, reason, timestamp, tags, parent)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
@@ -56,9 +57,9 @@ impl SqliteStore {
                 &redacted.input,
                 redacted.state.value(),
                 redacted.reason.as_deref(),
-                redacted.timestamp,
+                redacted.timestamp as i64,
                 tags_json,
-                redacted.parent,
+                redacted.parent.map(|p| p as i64),
             ],
         )?;
 
@@ -108,7 +109,7 @@ impl SqliteStore {
              WHERE id = ?1",
         )?;
 
-        match stmt.query_row(params![id], Self::map_entry) {
+        match stmt.query_row(params![id as i64], Self::map_entry) {
             Ok(entry) => Ok(Some(entry)),
             Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
             Err(err) => Err(err),
@@ -145,7 +146,7 @@ impl SqliteStore {
         let tags = serde_json::from_str(&tags_json).unwrap_or_default();
 
         Ok(MirrorEntry {
-            id: row.get(0)?,
+            id: row.get::<_, i64>(0)? as u64,
             input: row.get(1)?,
             state: match state_value {
                 -1 => Tri::Neg,
@@ -153,9 +154,9 @@ impl SqliteStore {
                 _ => Tri::Zero,
             },
             reason: row.get(3)?,
-            timestamp: row.get(4)?,
+            timestamp: row.get::<_, i64>(4)? as u64,
             tags,
-            parent: row.get(6)?,
+            parent: row.get::<_, Option<i64>>(6)?.map(|p| p as u64),
             redaction_hints: std::collections::HashMap::new(),
         })
     }

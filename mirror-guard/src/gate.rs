@@ -227,7 +227,8 @@ impl<'a> ExecutionGate<'a> {
             |row| {
                 Ok((
                     row.get::<_, u32>(0)?,
-                    row.get::<_, u64>(1)?,
+                    // use_count: SQLite integers are i64; cast at the boundary (rusqlite ≥ 0.42).
+                    row.get::<_, i64>(1)? as u64,
                     row.get::<_, i64>(2)?,
                     row.get::<_, bool>(3)?,
                     row.get::<_, i64>(4)?,

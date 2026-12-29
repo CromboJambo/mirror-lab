@@ -247,7 +247,7 @@ impl<'a> MemoryGraph<'a> {
         )?;
 
         let nodes: Vec<MemoryNode> = stmt
-            .query_map(params![pattern, limit], |row| {
+            .query_map(params![pattern, limit as i64], |row| {
                 Ok(MemoryNode {
                     id: row.get(0)?,
                     kind: self.parse_kind(row.get(1)?),
@@ -287,8 +287,9 @@ impl<'a> MemoryGraph<'a> {
     /// Count total nodes.
     pub fn node_count(&self) -> Result<u64, GuardDbError> {
         let conn = self.db.conn();
-        let count: u64 = conn.query_row("SELECT count(*) FROM memory_nodes", [], |r| r.get(0))?;
-        Ok(count)
+        // COUNT(*) is i64 in SQLite; cast at the boundary (rusqlite ≥ 0.42).
+        let count: i64 = conn.query_row("SELECT count(*) FROM memory_nodes", [], |r| r.get(0))?;
+        Ok(count as u64)
     }
 
     // -- Helpers --

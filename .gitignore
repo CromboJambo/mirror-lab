@@ -1,7 +1,6 @@
 # Rust / Cargo generated files
 /target/
 **/target/
-Cargo.lock
 *.wasm
 *.wit.*
 mirror.db

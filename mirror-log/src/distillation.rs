@@ -115,7 +115,7 @@ pub fn extract_contradictions(
          LIMIT ?1",
     )?;
 
-    let rows = stmt.query_map(params![max_depth], |row| {
+    let rows = stmt.query_map(params![max_depth as i64], |row| {
         Ok((
             row.get::<_, String>(0)?,
             row.get::<_, String>(1)?,

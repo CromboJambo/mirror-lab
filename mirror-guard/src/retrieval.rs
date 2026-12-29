@@ -123,7 +123,9 @@ impl<'a> RetrievalEngine<'a> {
         )?;
 
         let dist: Vec<(u32, String, u64)> = stmt
-            .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+            .query_map([], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get::<_, i64>(2)? as u64))
+            })?
             .collect::<Result<_, _>>()?;
 
         Ok(dist)
