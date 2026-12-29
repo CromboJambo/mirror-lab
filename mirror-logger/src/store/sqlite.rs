@@ -43,19 +43,22 @@ impl SqliteStore {
     }
 
     pub fn insert(&self, entry: &MirrorEntry) -> SqliteResult<u64> {
+        // Apply redaction before persisting
+        let redacted = entry.redact();
+
         let conn = self.conn.lock().unwrap();
-        let tags_json = serde_json::to_string(&entry.tags).unwrap_or_else(|_| "[]".to_string());
+        let tags_json = serde_json::to_string(&redacted.tags).unwrap_or_else(|_| "[]".to_string());
 
         conn.execute(
             "INSERT INTO mirror_entries (input, state, reason, timestamp, tags, parent)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             params![
-                &entry.input,
-                entry.state.value(),
-                entry.reason.as_deref(),
-                entry.timestamp,
+                &redacted.input,
+                redacted.state.value(),
+                redacted.reason.as_deref(),
+                redacted.timestamp,
                 tags_json,
-                entry.parent,
+                redacted.parent,
             ],
         )?;
 
@@ -153,6 +156,7 @@ impl SqliteStore {
             timestamp: row.get(4)?,
             tags,
             parent: row.get(6)?,
+            redaction_hints: std::collections::HashMap::new(),
         })
     }
 }

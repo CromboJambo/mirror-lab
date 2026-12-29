@@ -3,6 +3,7 @@ use clap::{Parser, Subcommand};
 mod commands;
 mod engine;
 mod entry;
+mod redaction;
 mod store;
 mod tri;
 

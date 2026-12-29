@@ -60,7 +60,9 @@ impl JsonlStore {
 
     /// Append an entry to the JSONL file
     pub fn append(&mut self, entry: &MirrorEntry) -> Result<(), JsonlError> {
-        let line = serde_json::to_string(entry)?;
+        // Apply redaction before persisting
+        let redacted = entry.redact();
+        let line = serde_json::to_string(&redacted)?;
 
         writeln!(self.writer, "{}", line)?;
         self.writer.flush()?;

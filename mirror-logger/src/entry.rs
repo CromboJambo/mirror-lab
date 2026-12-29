@@ -1,3 +1,4 @@
+use crate::redaction::RedactionHint;
 use crate::tri::Tri;
 use serde::{Deserialize, Serialize};
 
@@ -10,6 +11,8 @@ pub struct MirrorEntry {
     pub timestamp: u64,
     pub tags: Vec<String>,
     pub parent: Option<u64>,
+    #[serde(default)]
+    pub redaction_hints: std::collections::HashMap<String, RedactionHint>,
 }
 
 impl MirrorEntry {
@@ -25,6 +28,7 @@ impl MirrorEntry {
                 .as_secs(),
             tags: Vec::new(),
             parent: None,
+            redaction_hints: std::collections::HashMap::new(),
         }
     }
 
@@ -41,5 +45,32 @@ impl MirrorEntry {
     pub fn with_tag(mut self, tag: String) -> Self {
         self.tags.push(tag);
         self
+    }
+
+    /// Set redaction hint for a field. Field names: "input", "reason".
+    pub fn with_redaction(mut self, field: &str, hint: RedactionHint) -> Self {
+        self.redaction_hints.insert(field.to_string(), hint);
+        self
+    }
+
+    /// Apply redaction hints and return a redacted copy for persistence.
+    /// Original entry retains raw values.
+    pub fn redact(&self) -> MirrorEntry {
+        let mut redacted = self.clone();
+
+        if let Some(hint) = self.redaction_hints.get("input") {
+            redacted.input = hint.apply(&self.input);
+        }
+
+        if let Some(hint) = self.redaction_hints.get("reason") {
+            if let Some(reason) = &self.reason {
+                redacted.reason = Some(hint.apply(reason));
+            }
+        }
+
+        // Clear hints on redacted copy — they've been applied
+        redacted.redaction_hints.clear();
+
+        redacted
     }
 }
