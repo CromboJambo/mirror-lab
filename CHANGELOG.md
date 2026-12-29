@@ -11,11 +11,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `mirror-log-mcp` crate: JSON-RPC 2.0 over stdio MCP server exposing observation operations
 - Hybrid attention layer in crabjar-conductor (ADR-009)
 - Comprehensive CI pipeline with reproducible build verification
+- `mirror-finance` stub crate: segmentation and masking of known financial data
+  (IMAP bill discovery, CSV statement parsing; budget/debt/portfolio commands are
+  unwired scaffolding, marked in-place)
+- Log redaction for `mirror-logger`: per-field `RedactionHint` applied before persist
+  (spec: `specs/mirror-logger-log-redaction.md`)
 
 ### Changed
 - Updated README with comprehensive documentation of architecture and components
 - Added LICENSE file (MIT)
 - Standardized project structure for public presentation
+- Track `Cargo.lock` in version control (the CI reproducible-build job requires a
+  committed lockfile; untracked locks cause resolution drift across clones)
+
+### Security
+- Bumped workspace `rusqlite` pin 0.37 → 0.42; `libsqlite3-sys` resolves to 0.40.0,
+  fixing RUSTSEC-2026-0459 (SQLite CVE-2026-119375) — this unblocked pesti's `cargo audit`
 
 ## [0.1.0] - 2026-10-18
 
