@@ -25,7 +25,6 @@ mirror-lab/
 ├── Cargo.toml               # Workspace root — shared deps and release profiles
 ├── mirror-daemon/           # File-watching daemon; tracks filesystem events
 ├── mirror-kernel/           # Core decision logic and SQLite persistence layer
-│   └── mirror-voice/        # TTS interface (piper-tts sub-workspace)
 ├── mirror-log/              # Primary library + CLI: append-only event log, chunking, embeddings
 ├── mirror-logger/           # Structured logging engine and entry management
 ├── mirror-query/            # Local AI query CLI (decompression layer over mirror-log)
@@ -36,8 +35,10 @@ mirror-lab/
 ├── staging/                # Ephemeral staging directory for single JSON artifacts
 ├── pipelines/               # Future pipeline definitions (currently empty)
 ├── state-docs/             # State-docs Markdown files for project documentation
-├── mirror-zsession/               # Zellij IDE orchestration layer
-└── crabjar/                # Agent scratchpad — experimental crates and knowledge store
+├── mirror-finance/          # Financial planning CLI that learns from your history
+├── mirror-storage/          # Abstract storage trait for database-agnostic operations
+├── mirror-log-mcp/          # MCP server binary (single-file; see src/main.rs)
+└── mirror-zsession/         # Zellij IDE orchestration layer
 ```
 
 Each crate lives in its own directory with a `src/` subtree and its own `Cargo.toml`. All shared external dependencies are declared once in the workspace root's `[workspace.dependencies]` table and consumed in member crates with `{ workspace = true }`.
